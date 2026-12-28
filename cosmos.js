@@ -22,3 +22,38 @@
   function run(){cancelAnimationFrame(raf);previous=0;if(document.hidden)return;if(reduced.matches){sm=scroll;draw(0)}else raf=requestAnimationFrame(loop)}
   addEventListener('resize',size,{passive:true});addEventListener('scroll',()=>{scroll=scrollY;if(reduced.matches){sm=scroll;draw(0)}},{passive:true});addEventListener('pointermove',e=>{if(e.pointerType!=='touch'){tx=e.clientX/w-.5;ty=e.clientY/h-.5}},{passive:true});document.addEventListener('visibilitychange',run);reduced.addEventListener('change',run);size();run();
 })();
+
+
+/* Estatísticas de visitas: consentimento opcional, sem publicidade. */
+(function(){
+  'use strict';
+  const id='G-YQSBFLLRR2',key='site-analytics-consent-v1';
+  if(!['/','/index.html'].includes(location.pathname)) return;
+  let choice=null,started=false;
+  try{choice=localStorage.getItem(key)}catch(e){}
+  const style=document.createElement('style');
+  style.textContent='#visitor-consent{position:fixed;left:18px;bottom:18px;z-index:1000;width:min(365px,calc(100vw - 36px));padding:18px;border:1px solid #d9b879;background:#111322;color:#f6eddd;border-radius:12px;box-shadow:0 8px 35px #0008;font:14px/1.5 system-ui,sans-serif}#visitor-consent[hidden]{display:none}#visitor-consent p{color:#f6eddd;margin:8px 0;font:inherit}#visitor-consent a{color:#f2d08e;text-decoration:underline}#visitor-consent div{display:flex;gap:8px;margin-top:12px}#visitor-consent button{flex:1;background:#d9b879;color:#141020;border:1px solid #d9b879;border-radius:6px;font:600 14px system-ui;padding:10px;cursor:pointer;min-height:40px}#visitor-settings{display:block;margin:12px auto;background:transparent;border:0;color:#f6eddd;text-decoration:underline;font:13px system-ui;padding:8px;cursor:pointer}';
+  document.head.appendChild(style);
+  const panel=document.createElement('section');panel.id='visitor-consent';panel.hidden=true;panel.setAttribute('role','region');panel.setAttribute('aria-label','Cookies de estatísticas');
+  panel.innerHTML='<strong>Cookies de estatísticas</strong><p>Com sua autorização, o Google Analytics mede visitas, localização aproximada e tipo de dispositivo. Não enviamos suas perguntas, mensagens ou dados de atendimento. Altere sua escolha a qualquer momento nas preferências de cookies.</p><a href="https://policies.google.com/technologies/partner-sites" target="_blank" rel="noopener noreferrer">Como o Google trata os dados</a><div><button type="button" data-choice="rejected">Recusar</button><button type="button" data-choice="accepted">Aceitar</button></div>';
+  document.body.appendChild(panel);
+  const settings=document.createElement('button');settings.id='visitor-settings';settings.type='button';settings.textContent='Preferências de cookies';document.body.appendChild(settings);
+  function enable(){
+    if(started||choice!=='accepted')return;started=true;window['ga-disable-'+id]=false;
+    window.dataLayer=window.dataLayer||[];window.gtag=window.gtag||function(){window.dataLayer.push(arguments)};
+    const gtag=window.gtag,page=location.origin+location.pathname;let ref='';try{if(document.referrer)ref=new URL(document.referrer).origin}catch(e){}
+    gtag('consent','default',{analytics_storage:'granted',ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied'});
+    gtag('set',{send_page_view:false,page_location:page,page_referrer:ref,page_title:location.pathname,allow_google_signals:false,allow_ad_personalization_signals:false});
+    gtag('js',new Date());gtag('config',id,{send_page_view:false,allow_google_signals:false,allow_ad_personalization_signals:false,page_location:page,page_referrer:ref,page_title:location.pathname});
+    gtag('event','page_view',{send_to:id,page_location:page,page_referrer:ref,page_title:location.pathname});
+    const script=document.createElement('script');script.async=true;script.referrerPolicy='no-referrer';script.src='https://www.googletagmanager.com/gtag/js?id='+encodeURIComponent(id);document.head.appendChild(script);
+  }
+  function decide(value){
+    choice=value;try{localStorage.setItem(key,value)}catch(e){}panel.hidden=true;
+    if(value==='accepted')enable();else{window['ga-disable-'+id]=true;for(const item of document.cookie.split(';')){const name=item.split('=')[0].trim();if(name==='_ga'||name.startsWith('_ga_'))for(const domain of ['',location.hostname,location.hostname.replace(/^www\./,'')])document.cookie=name+'=; Max-Age=0; Path=/; SameSite=Lax'+(domain?'; Domain='+domain:'')}if(started)location.reload()}
+    settings.focus({preventScroll:true});
+  }
+  panel.querySelectorAll('[data-choice]').forEach(button=>button.addEventListener('click',()=>decide(button.dataset.choice)));
+  settings.addEventListener('click',()=>{panel.hidden=false;panel.querySelector('button').focus({preventScroll:true})});
+  if(choice==='accepted')enable();else if(choice!=='rejected')panel.hidden=false;
+})();
